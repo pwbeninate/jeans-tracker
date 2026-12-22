@@ -22,6 +22,13 @@
       "when": 1794704880091,
       "tag": "0002_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797943952721,
+      "tag": "0003_passkeys",
+      "breakpoints": true
     }
   ]
 }

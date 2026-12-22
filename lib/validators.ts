@@ -15,15 +15,66 @@ const newPassword = z
   .min(8)
   .refine((p) => new TextEncoder().encode(p).length <= 72, "Use at most 72 bytes");
 
-export const passwordChangeSchema = z.object({
-  currentPassword: z.string().min(1).max(200),
-  newPassword,
-});
+const b64url = (max: number) =>
+  z.string().min(1).max(max).regex(/^[A-Za-z0-9_-]+$/, "Expected base64url");
+
+/** A WebAuthn credential response as JSON. Only its shape and size are checked here; SimpleWebAuthn verifies the contents. */
+export const webauthnResponseSchema = z
+  .looseObject({
+    id: b64url(1400),
+    rawId: b64url(1400),
+    type: z.literal("public-key"),
+    response: z.looseObject({ clientDataJSON: b64url(8192) }),
+  })
+  .refine((v) => JSON.stringify(v).length <= 64 * 1024, "Response is too large");
+export type WebAuthnResponse = z.infer<typeof webauthnResponseSchema>;
+
+/**
+ * Proof that the signed-in person owns the account, for sensitive changes:
+ * the current password, or a passkey assertion (`stepUp`). The route decides which it needs.
+ */
+const proof = {
+  currentPassword: z.string().min(1).max(200).optional(),
+  stepUp: webauthnResponseSchema.optional(),
+};
+
+export const passwordChangeSchema = z.object({ ...proof, newPassword });
 
 export const signupSchema = credentialsSchema.extend({
   password: newPassword,
   name: z.string().trim().max(100).optional(),
 });
+
+export const passkeyOptionsSchema = z.discriminatedUnion("purpose", [
+  z.object({ purpose: z.literal("login") }),
+  signupSchema.pick({ email: true, name: true }).extend({ purpose: z.literal("signup") }),
+  z.object({ purpose: z.literal("register"), ...proof }),
+  z.object({ purpose: z.literal("step-up") }),
+]);
+
+/** What the "passkey" Auth.js provider receives: the browser's response, JSON-encoded in a form field. */
+export const passkeySignInSchema = z.object({
+  kind: z.enum(["login", "signup"]),
+  response: z
+    .string()
+    .max(64 * 1024)
+    .transform((s, ctx) => {
+      try {
+        return JSON.parse(s) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Invalid JSON" });
+        return z.NEVER;
+      }
+    })
+    .pipe(webauthnResponseSchema),
+});
+
+const passkeyName = z.string().trim().min(1).max(60);
+export const passkeyCreateSchema = z.object({
+  response: webauthnResponseSchema,
+  name: passkeyName.optional(),
+});
+export const passkeyPatchSchema = z.object({ name: passkeyName });
 
 /**
  * PATCH schemas are built from the default-free fields: a default on a partial
