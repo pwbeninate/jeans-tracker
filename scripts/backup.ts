@@ -17,7 +17,7 @@ import { config } from "dotenv";
 import { neon } from "@neondatabase/serverless";
 import { list, type ListBlobResultBlob } from "@vercel/blob";
 
-const TABLES = ["users", "jeans", "measurements", "wash_logs", "wear_logs", "photos", "rate_limits"];
+const TABLES = ["users", "passkeys", "jeans", "measurements", "wash_logs", "wear_logs", "photos", "rate_limits"];
 const ROOT = path.resolve("backups");
 const BLOB_DIR = path.join(ROOT, "blobs");
 
