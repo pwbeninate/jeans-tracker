@@ -15,18 +15,11 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/client";
-import { isCancel, passkeyError, passkeyOptions } from "@/lib/passkey-client";
+import { isCancel, passkeyError, passkeyOptions, SIGN_IN_ERRORS } from "@/lib/passkey-client";
 
 const noSubscribe = () => () => {};
 /** False during server rendering, so the passkey buttons only appear once the browser can use them. */
 const useWebAuthn = () => useSyncExternalStore(noSubscribe, browserSupportsWebAuthn, () => false);
-
-const SIGN_IN_ERRORS: Record<string, string> = {
-  rate_limited: "Too many attempts. Try again in a few minutes.",
-  email_taken: "Email already registered",
-  signup_closed: "Signups are closed",
-  unknown_passkey: "That passkey is no longer registered with this account. Use another one or your password.",
-};
 
 export function AuthForm({ mode, signupOpen }: { mode: "login" | "signup"; signupOpen: boolean }) {
   const router = useRouter();

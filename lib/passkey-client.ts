@@ -28,6 +28,14 @@ export async function stepUp() {
 export const isCancel = (e: unknown) =>
   e instanceof Error && (e.name === "NotAllowedError" || e.name === "AbortError");
 
+/** Messages for the error codes the Auth.js providers in lib/auth.ts return. */
+export const SIGN_IN_ERRORS: Record<string, string> = {
+  rate_limited: "Too many attempts. Try again in a few minutes.",
+  email_taken: "Email already registered",
+  signup_closed: "Signups are closed",
+  unknown_passkey: "That passkey is no longer registered with this account. Use another one or your password.",
+};
+
 export function passkeyError(e: unknown) {
   if (e instanceof WebAuthnError) {
     if (e.code === "ERROR_INVALID_DOMAIN" || e.code === "ERROR_INVALID_RP_ID") {

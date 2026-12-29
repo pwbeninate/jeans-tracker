@@ -99,6 +99,10 @@ describe("passkey schemas", () => {
     expect(passkeySignInSchema.safeParse({ kind: "login", response: "{nope" }).success).toBe(false);
     expect(passkeySignInSchema.safeParse({ kind: "admin", response: JSON.stringify(assertion) }).success).toBe(false);
   });
+  it("accept a password removal as a passkey sign-in", () => {
+    const r = passkeySignInSchema.parse({ kind: "remove-password", response: JSON.stringify(assertion) });
+    expect(r.kind).toBe("remove-password");
+  });
   it("normalize the signup email and reject unknown purposes", () => {
     expect(passkeyOptionsSchema.parse({ purpose: "signup", email: " A@B.com " })).toEqual({
       purpose: "signup",
