@@ -211,10 +211,12 @@ async function verifyAssertion(response: WebAuthnResponse, purpose: "login" | "s
   const [pk] = await db.select().from(passkeys).where(eq(passkeys.credentialId, response.id));
   if (!pk || (userId && pk.userId !== userId)) return "unknown" as const;
   const { origin, rpID } = rpConfig();
+  // A step-up challenge belongs to one account, so only that account's passkeys can answer it.
+  const challengeOwner = purpose === "step-up" ? pk.userId : undefined;
   try {
     const { verified, authenticationInfo } = await verifyAuthenticationResponse({
       response: response as unknown as AuthenticationResponseJSON,
-      expectedChallenge: async (c) => !!(await consumeChallenge(purpose, c, userId)),
+      expectedChallenge: async (c) => !!(await consumeChallenge(purpose, c, challengeOwner)),
       expectedOrigin: origin,
       expectedRPID: rpID,
       requireUserVerification: true,
@@ -255,4 +257,29 @@ export async function verifyLogin(response: WebAuthnResponse) {
 export async function verifyStepUp(userId: string, response: WebAuthnResponse) {
   const pk = await verifyAssertion(response, "step-up", userId);
   return !!pk && pk !== "unknown";
+}
+
+/**
+ * Removes the password of the account whose passkey answered a step-up check, which
+ * proves the remaining way to sign in works. Null if it doesn't verify.
+ */
+export async function removePassword(response: WebAuthnResponse) {
+  const pk = await verifyAssertion(response, "step-up");
+  if (!pk || pk === "unknown") return pk;
+  // Locking the user row first makes this take turns with deleting a passkey, so
+  // the account can't lose its password and its last passkey at the same time.
+  const [, [user]] = await db.batch([
+    db.select({ id: users.id }).from(users).where(eq(users.id, pk.userId)).for("update"),
+    db
+      .update(users)
+      .set({ passwordHash: null })
+      .where(
+        and(
+          eq(users.id, pk.userId),
+          sql`exists (select 1 from ${passkeys} where ${passkeys.id} = ${pk.id})`,
+        ),
+      )
+      .returning({ id: users.id, email: users.email, name: users.name }),
+  ]);
+  return user ? { user, passkeyId: pk.id } : null;
 }

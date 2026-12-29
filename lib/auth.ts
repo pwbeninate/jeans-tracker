@@ -4,7 +4,7 @@ import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { db, passkeys, users } from "@/db";
-import { completeSignup, verifyLogin } from "@/lib/passkeys";
+import { completeSignup, removePassword, verifyLogin } from "@/lib/passkeys";
 import { clientIp, hit } from "@/lib/rate-limit";
 import { signupOpen } from "@/lib/signup";
 import { credentialsSchema, passkeySignInSchema } from "@/lib/validators";
@@ -60,6 +60,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
     // Final step of a passkey sign-in or passkey signup. The browser has already run
     // the ceremony with options from /api/auth/passkeys/options; this verifies it.
+    // Removing the password also ends here: it ends every session, and this way the
+    // same passkey check starts a new one for this browser.
     Credentials({
       id: "passkey",
       name: "Passkey",
@@ -74,7 +76,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (result === "email_taken") throw new EmailTaken();
           return result && { ...result.user, passkeyId: result.passkeyId };
         }
-        const result = await verifyLogin(response);
+        const result = await (kind === "remove-password" ? removePassword(response) : verifyLogin(response));
         if (result === "unknown") throw new UnknownPasskey();
         return result && { ...result.user, passkeyId: result.passkeyId };
       },

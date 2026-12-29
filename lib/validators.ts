@@ -54,7 +54,7 @@ export const passkeyOptionsSchema = z.discriminatedUnion("purpose", [
 
 /** What the "passkey" Auth.js provider receives: the browser's response, JSON-encoded in a form field. */
 export const passkeySignInSchema = z.object({
-  kind: z.enum(["login", "signup"]),
+  kind: z.enum(["login", "signup", "remove-password"]),
   response: z
     .string()
     .max(64 * 1024)
